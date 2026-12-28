@@ -1,0 +1,67 @@
+--- a/src/graphics/Screen.cpp
++++ b/src/graphics/Screen.cpp
+@@ -875,6 +875,10 @@
+             break;
+         case Cmd::STOP_ALERT_FRAME:
+             NotificationRenderer::pauseBanner = false;
++            // Return from one-off alert mode back to regular frames.
++            if (!showingNormalScreen && NotificationRenderer::current_notification_type != notificationTypeEnum::text_input) {
++                setFrames();
++            }
+             break;
+         case Cmd::STOP_BOOT_SCREEN:
+             EINK_ADD_FRAMEFLAG(dispdev, COSMETIC); // E-Ink: Explicitly use full-refresh for next frame
+--- a/src/nimble/NimbleBluetooth.cpp
++++ b/src/nimble/NimbleBluetooth.cpp
+@@ -52,6 +52,20 @@
+ static bool passkeyShowing;
+ static std::atomic<uint16_t> nimbleBluetoothConnHandle{BLE_HS_CONN_HANDLE_NONE}; // BLE_HS_CONN_HANDLE_NONE means "no connection"
+ 
++static void clearPairingDisplay()
++{
++    if (!passkeyShowing) {
++        return;
++    }
++
++    passkeyShowing = false;
++#if HAS_SCREEN
++    if (screen) {
++        screen->endAlert();
++    }
++#endif
++}
++
+ class BluetoothPhoneAPI : public PhoneAPI, public concurrency::OSThread
+ {
+     /*
+@@ -632,11 +646,7 @@
+         bluetoothStatus->updateStatus(&newStatus);
+ 
+         // Todo: migrate this display code back into Screen class, and observe bluetoothStatus
+-        if (passkeyShowing) {
+-            passkeyShowing = false;
+-            if (screen)
+-                screen->endAlert();
+-        }
++        clearPairingDisplay();
+ 
+         // Store the connection handle for future use
+ #ifdef NIMBLE_TWO
+@@ -693,6 +703,7 @@
+ 
+         meshtastic::BluetoothStatus newStatus(meshtastic::BluetoothStatus::ConnectionState::DISCONNECTED);
+         bluetoothStatus->updateStatus(&newStatus);
++        clearPairingDisplay();
+ 
+         if (bluetoothPhoneAPI) {
+             bluetoothPhoneAPI->close();
+--- a/variants/esp32s3/heltec_v4/platformio.ini
++++ b/variants/esp32s3/heltec_v4/platformio.ini
+@@ -27,6 +27,7 @@
+ build_flags =
+   ${heltec_v4_base.build_flags}
+   -D HELTEC_V4_OLED
++  -D OLED_RU
+   -D USE_SSD1306 ; Heltec_v4 has an SSD1315 display (compatible with SSD1306 driver)
+   -D LED_POWER=35
+   -D RESET_OLED=21
