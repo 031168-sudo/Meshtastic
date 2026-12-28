@@ -1,0 +1,10 @@
+# local build artifacts and logs
+.pio/
+*.log
+!*.gitignore
+*.pem
+*.key
+*.jks
+*.keystore
+*.p12
+.env*

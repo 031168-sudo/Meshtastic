@@ -1,0 +1,69 @@
+name: Build M1NL Heltec V4 RU (pairing fix)
+
+on:
+  workflow_dispatch:
+    inputs:
+      m1nl_ref:
+        description: M1NL firmware ref (commit/tag/branch)
+        required: false
+        default: 0ff5555a0
+
+permissions:
+  contents: read
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    steps:
+      - name: Checkout CI repo (patch)
+        uses: actions/checkout@v6
+        with:
+          path: ci
+
+      - name: Checkout M1NL firmware
+        uses: actions/checkout@v6
+        with:
+          repository: m1nl/meshtastic-firmware
+          ref: ${{ inputs.m1nl_ref }}
+          submodules: recursive
+          path: src
+
+      - name: Apply pairing screen fix and RU flag
+        run: |
+          git -C src apply --check "$GITHUB_WORKSPACE/ci/patches/m1nl-heltec-v4-pairfix.patch"
+          git -C src apply "$GITHUB_WORKSPACE/ci/patches/m1nl-heltec-v4-pairfix.patch"
+          git -C src diff --stat
+
+      - uses: actions/setup-python@v6
+        with:
+          python-version: "3.11"
+
+      - name: Install PlatformIO
+        run: |
+          python -m pip install --upgrade pip
+          python -m pip install -U platformio
+
+      - name: Build heltec-v4
+        working-directory: src
+        run: pio run -e heltec-v4
+
+      - name: Show build outputs
+        working-directory: src
+        run: |
+          ls -lh .pio/build/heltec-v4/
+          find .pio/build/heltec-v4 -maxdepth 1 -type f \
+            \( -name '*.bin' -o -name '*.elf' -o -name '*.json' \) \
+            -printf '%f %s bytes\n' | sort
+
+      - name: Upload firmware artifact
+        uses: actions/upload-artifact@v6
+        with:
+          name: m1nl-heltec-v4-ru-pairfix-${{ inputs.m1nl_ref }}
+          if-no-files-found: error
+          retention-days: 14
+          path: |
+            src/.pio/build/heltec-v4/firmware*.bin
+            src/.pio/build/heltec-v4/firmware*.elf
+            src/.pio/build/heltec-v4/firmware*.mt.json
+            src/.pio/build/heltec-v4/littlefs*.bin
