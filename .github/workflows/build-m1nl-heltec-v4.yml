@@ -43,6 +43,7 @@ jobs:
         run: |
           python -m pip install --upgrade pip
           python -m pip install -U platformio
+          pio pkg install --global --tool platformio/tool-mklittlefs
 
       - name: Build heltec-v4
         working-directory: src
