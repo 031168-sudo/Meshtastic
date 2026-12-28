@@ -6,7 +6,7 @@ on:
       m1nl_ref:
         description: M1NL firmware ref (commit/tag/branch)
         required: false
-        default: 0ff5555a0
+        default: 0ff5555a0a9164b0786cc3524424c21bb037269c
 
 permissions:
   contents: read
