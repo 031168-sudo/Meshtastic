@@ -1,4 +1,4 @@
-name: Build M1NL Heltec V4 RU (pairing fix)
+name: Build M1NL Heltec V4 RU (pairing fix + unique IRK)
 
 on:
   workflow_dispatch:
@@ -29,10 +29,13 @@ jobs:
           submodules: recursive
           path: src
 
-      - name: Apply pairing screen fix and RU flag
+      - name: Apply firmware patches
         run: |
-          git -C src apply --check "$GITHUB_WORKSPACE/ci/patches/m1nl-heltec-v4-pairfix.patch"
-          git -C src apply "$GITHUB_WORKSPACE/ci/patches/m1nl-heltec-v4-pairfix.patch"
+          for patch in "$GITHUB_WORKSPACE"/ci/patches/*.patch; do
+            echo "Applying $(basename "$patch")"
+            git -C src apply --check "$patch"
+            git -C src apply "$patch"
+          done
           git -C src diff --stat
 
       - uses: actions/setup-python@v6
@@ -60,7 +63,7 @@ jobs:
       - name: Upload firmware artifact
         uses: actions/upload-artifact@v6
         with:
-          name: m1nl-heltec-v4-ru-pairfix-${{ inputs.m1nl_ref }}
+          name: m1nl-heltec-v4-ru-pairfix-irk-${{ inputs.m1nl_ref }}
           if-no-files-found: error
           retention-days: 14
           path: |
