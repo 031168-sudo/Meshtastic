@@ -1,0 +1,44 @@
+--- a/src/nimble/NimbleBluetooth.cpp
++++ b/src/nimble/NimbleBluetooth.cpp
+@@ -10,6 +10,7 @@
+ #include "mesh/PhoneAPI.h"
+ #include "mesh/mesh-pb-constants.h"
+ #include "sleep.h"
++#include <Esp.h>
+ #include <NimBLEDevice.h>
+ #include <atomic>
+ #include <mutex>
+@@ -809,6 +810,25 @@
+     return 0;
+ }
+ 
++extern "C" int ble_hs_pvcy_set_our_irk(const uint8_t *irk);
++extern "C" int ble_hs_misc_restore_irks(void);
++
++static void setUniqueLocalIrk()
++{
++    // ESP32 NimBLE uses the same hardcoded default IRK on every device.
++    // Windows rejects pairing a second device with a duplicate IRK, so
++    // derive a stable, device-unique IRK from the eFuse MAC address.
++    uint64_t mac = ESP.getEfuseMac();
++    uint8_t irk[16];
++    for (int i = 0; i < 16; ++i) {
++        uint8_t macByte = static_cast<uint8_t>(mac >> (8 * (i % 6)));
++        irk[i] = static_cast<uint8_t>(macByte ^ (0xA5 + i * 0x37));
++    }
++    int rc = ble_hs_pvcy_set_our_irk(irk);
++    int restoreRc = ble_hs_misc_restore_irks();
++    LOG_INFO("BLE unique IRK set: rc=%d restore_irks=%d", rc, restoreRc);
++}
++
+ void NimbleBluetooth::setup()
+ {
+     // Uncomment for testing
+@@ -817,6 +837,7 @@
+     LOG_INFO("Init the NimBLE bluetooth module");
+ 
+     NimBLEDevice::init(getDeviceName());
++    setUniqueLocalIrk();
+     NimBLEDevice::setPower(ESP_PWR_LVL_P9);
+ 
+ #if NIMBLE_ENABLE_2M_PHY && (defined(CONFIG_IDF_TARGET_ESP32S3) || defined(CONFIG_IDF_TARGET_ESP32C6))
